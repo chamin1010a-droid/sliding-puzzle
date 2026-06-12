@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>슬라이딩 퍼즐</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+      color: #fff;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 24px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 20px rgba(100, 200, 255, 0.5);
+    }
+
+    .container {
+      display: flex;
+      gap: 40px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    /* 퍼즐 영역 */
+    .puzzle-section { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+    #puzzle-board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 4px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    .tile {
+      width: 160px;
+      height: 160px;
+      border-radius: 8px;
+      cursor: pointer;
+      background-size: 480px 480px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      border: 2px solid rgba(255,255,255,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tile:hover:not(.empty) {
+      transform: scale(1.03);
+      box-shadow: 0 0 16px rgba(100, 200, 255, 0.6);
+      border-color: rgba(100, 200, 255, 0.8);
+    }
+
+    .tile.empty {
+      background: rgba(0,0,0,0.3) !important;
+      cursor: default;
+      border-color: transparent;
+    }
+
+    .tile.no-image {
+      background-color: #2a5298 !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      font-weight: bold;
+      color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+
+    .tile.movable:not(.empty)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      border: 2px solid rgba(100, 200, 255, 0.5);
+      pointer-events: none;
+    }
+
+    /* 통계 */
+    .stats {
+      display: flex;
+      gap: 24px;
+    }
+
+    .stat-box {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      padding: 12px 20px;
+      text-align: center;
+      min-width: 90px;
+    }
+
+    .stat-box .label { font-size: 0.7rem; opacity: 0.6; letter-spacing: 1px; text-transform: uppercase; }
+    .stat-box .value { font-size: 1.6rem; font-weight: bold; color: #64c8ff; }
+
+    /* 버튼 */
+    .buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    button {
+      padding: 10px 22px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      letter-spacing: 0.5px;
+    }
+
+    #btn-upload {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #fff;
+    }
+
+    #btn-shuffle {
+      background: linear-gradient(135deg, #f093fb, #f5576c);
+      color: #fff;
+    }
+
+    #btn-reset {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    button:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+    button:active { transform: translateY(0); }
+
+    /* 미리보기 영역 */
+    .preview-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .preview-label {
+      font-size: 0.75rem;
+      opacity: 0.6;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    #preview-img {
+      width: 200px;
+      height: 200px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+      display: none;
+    }
+
+    .preview-placeholder {
+      width: 200px;
+      height: 200px;
+      border-radius: 10px;
+      border: 2px dashed rgba(255,255,255,0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: rgba(255,255,255,0.4);
+      font-size: 0.85rem;
+    }
+
+    .preview-placeholder .icon { font-size: 2.5rem; }
+
+    /* 성공 오버레이 */
+    #success-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+
+    #success-overlay.show { display: flex; }
+
+    .success-box {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      border: 1px solid rgba(100,200,255,0.3);
+      border-radius: 20px;
+      padding: 40px 50px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 40px rgba(100,200,255,0.2);
+      animation: popIn 0.4s ease;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .success-box .emoji { font-size: 4rem; margin-bottom: 12px; }
+    .success-box h2 { font-size: 2rem; color: #64c8ff; margin-bottom: 8px; }
+    .success-box p  { opacity: 0.7; margin-bottom: 24px; }
+    .success-box .result { font-size: 1.1rem; color: #fff; margin-bottom: 24px; }
+    .success-box .result span { color: #64c8ff; font-weight: bold; }
+
+    #btn-close-success {
+      background: linear-gradient(135deg, #64c8ff, #3a8fd6);
+      color: #fff;
+      padding: 12px 32px;
+      font-size: 1rem;
+    }
+
+    /* 파일 인풋 숨김 */
+    #file-input { display: none; }
+
+    /* 타이머 깜박 */
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .timer-running { animation: pulse 1s infinite; }
+  </style>
+</head>
+<body>
+
+<h1>🧩 슬라이딩 퍼즐</h1>
+
+<div class="container">
+  <div class="puzzle-section">
+
+    <div class="stats">
+      <div class="stat-box">
+        <div class="label">이동</div>
+        <div class="value" id="move-count">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">시간</div>
+        <div class="value" id="timer-display">0:00</div>
+      </div>
+    </div>
+
+    <div id="puzzle-board"></div>
+
+    <div class="buttons">
+      <button id="btn-upload">📁 사진 선택</button>
+      <button id="btn-shuffle">🔀 섞기</button>
+      <button id="btn-reset">↺ 초기화</button>
+    </div>
+
+    <input type="file" id="file-input" accept="image/*">
+  </div>
+
+  <div class="preview-section">
+    <div class="preview-label">완성 이미지</div>
+    <img id="preview-img" alt="완성 이미지">
+    <div class="preview-placeholder" id="preview-placeholder">
+      <span class="icon">🖼️</span>
+      <span>사진을 선택하세요</span>
+    </div>
+  </div>
+</div>
+
+<!-- 성공 오버레이 -->
+<div id="success-overlay">
+  <div class="success-box">
+    <div class="emoji">🎉</div>
+    <h2>퍼즐 완성!</h2>
+    <p>축하합니다!</p>
+    <div class="result" id="result-text"></div>
+    <button id="btn-close-success">다시 하기</button>
+  </div>
+</div>
+
+<script>
+  const SIZE = 3;
+  const TOTAL = SIZE * SIZE;
+
+  let tiles = [];          // 현재 배치 (0 = 빈칸)
+  let solved = [];         // 정답 배치
+  let imageUrl = null;
+  let moves = 0;
+  let timerInterval = null;
+  let seconds = 0;
+  let gameStarted = false;
+
+  const board = document.getElementById('puzzle-board');
+  const moveCountEl = document.getElementById('move-count');
+  const timerEl = document.getElementById('timer-display');
+  const previewImg = document.getElementById('preview-img');
+  const previewPlaceholder = document.getElementById('preview-placeholder');
+  const successOverlay = document.getElementById('success-overlay');
+  const resultText = document.getElementById('result-text');
+
+  // 초기 숫자 퍼즐 (이미지 없을 때)
+  function initDefault() {
+    solved = Array.from({length: TOTAL}, (_, i) => i); // [0,1,2,...,8], 0=빈칸
+    tiles = [...solved];
+    shuffle();
+  }
+
+  function shuffle() {
+    // 풀 수 있는 배치를 보장하기 위해 실제 이동으로 셔플
+    tiles = Array.from({length: TOTAL}, (_, i) => i);
+    let emptyIdx = 0;
+    for (let i = 0; i < 200; i++) {
+      const neighbors = getNeighbors(emptyIdx);
+      const rand = neighbors[Math.floor(Math.random() * neighbors.length)];
+      [tiles[emptyIdx], tiles[rand]] = [tiles[rand], tiles[emptyIdx]];
+      emptyIdx = rand;
+    }
+    // 이미 풀려있으면 다시
+    if (isSolved()) shuffle();
+
+    resetStats();
+    render();
+  }
+
+  function getNeighbors(idx) {
+    const row = Math.floor(idx / SIZE);
+    const col = idx % SIZE;
+    const result = [];
+    if (row > 0) result.push(idx - SIZE);
+    if (row < SIZE - 1) result.push(idx + SIZE);
+    if (col > 0) result.push(idx - 1);
+    if (col < SIZE - 1) result.push(idx + 1);
+    return result;
+  }
+
+  function render() {
+    board.innerHTML = '';
+    const emptyIdx = tiles.indexOf(0);
+
+    tiles.forEach((val, idx) => {
+      const tile = document.createElement('div');
+      tile.classList.add('tile');
+
+      if (val === 0) {
+        tile.classList.add('empty');
+      } else {
+        // val: 원래 위치 (1~8), 0-indexed = val-1
+        const origPos = val - 1; // 원래 위치 (0-indexed, 빈칸 제외하고 0번부터)
+        // 실제 이미지에서의 위치: 빈칸(0)이 맨 마지막 자리라고 가정
+        // solved 배열: [0,1,2,3,4,5,6,7,8], 0=빈칸(우하단), 1~8=타일
+        const origIdx = val; // solved 기준 인덱스 (0=빈칸, 1~8=타일순서)
+        // 이미지를 잘라낼 위치: val번 타일의 원래 자리
+        // 원래 자리는 solved 배열에서 val이 있는 인덱스
+        const solvedIdx = solved.indexOf(val);
+        const srcRow = Math.floor(solvedIdx / SIZE);
+        const srcCol = solvedIdx % SIZE;
+
+        if (imageUrl) {
+          tile.style.backgroundImage = `url(${imageUrl})`;
+          tile.style.backgroundPosition = `-${srcCol * 160}px -${srcRow * 160}px`;
+        } else {
+          tile.classList.add('no-image');
+          tile.textContent = val;
+        }
+
+        // 이동 가능 표시
+        const neighbors = getNeighbors(emptyIdx);
+        if (neighbors.includes(idx)) {
+          tile.classList.add('movable');
+        }
+
+        tile.addEventListener('click', () => moveTile(idx));
+      }
+
+      board.appendChild(tile);
+    });
+  }
+
+  function moveTile(idx) {
+    const emptyIdx = tiles.indexOf(0);
+    const neighbors = getNeighbors(emptyIdx);
+    if (!neighbors.includes(idx)) return;
+
+    // 첫 이동 시 타이머 시작
+    if (!gameStarted) {
+      gameStarted = true;
+      startTimer();
+    }
+
+    [tiles[emptyIdx], tiles[idx]] = [tiles[idx], tiles[emptyIdx]];
+    moves++;
+    moveCountEl.textContent = moves;
+
+    render();
+
+    if (isSolved()) {
+      stopTimer();
+      setTimeout(showSuccess, 300);
+    }
+  }
+
+  function isSolved() {
+    return tiles.every((val, idx) => val === solved[idx]);
+  }
+
+  function startTimer() {
+    timerInterval = setInterval(() => {
+      seconds++;
+      timerEl.textContent = formatTime(seconds);
+    }, 1000);
+    timerEl.classList.add('timer-running');
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+    timerEl.classList.remove('timer-running');
+  }
+
+  function resetStats() {
+    moves = 0;
+    seconds = 0;
+    gameStarted = false;
+    moveCountEl.textContent = '0';
+    timerEl.textContent = '0:00';
+    stopTimer();
+  }
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return `${m}:${sec.toString().padStart(2, '0')}`;
+  }
+
+  function showSuccess() {
+    resultText.innerHTML = `이동 횟수: <span>${moves}번</span> &nbsp;|&nbsp; 소요 시간: <span>${formatTime(seconds)}</span>`;
+    successOverlay.classList.add('show');
+  }
+
+  // 이미지 업로드
+  document.getElementById('btn-upload').addEventListener('click', () => {
+    document.getElementById('file-input').click();
+  });
+
+  document.getElementById('file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      imageUrl = ev.target.result;
+      previewImg.src = imageUrl;
+      previewImg.style.display = 'block';
+      previewPlaceholder.style.display = 'none';
+      shuffle();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('btn-shuffle').addEventListener('click', shuffle);
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    tiles = [...solved];
+    resetStats();
+    render();
+  });
+
+  document.getElementById('btn-close-success').addEventListener('click', () => {
+    successOverlay.classList.remove('show');
+    shuffle();
+  });
+
+  // 키보드 지원
+  document.addEventListener('keydown', (e) => {
+    const emptyIdx = tiles.indexOf(0);
+    const emptyRow = Math.floor(emptyIdx / SIZE);
+    const emptyCol = emptyIdx % SIZE;
+    let targetIdx = -1;
+
+    if (e.key === 'ArrowUp'    && emptyRow < SIZE - 1) targetIdx = emptyIdx + SIZE;
+    if (e.key === 'ArrowDown'  && emptyRow > 0)        targetIdx = emptyIdx - SIZE;
+    if (e.key === 'ArrowLeft'  && emptyCol < SIZE - 1) targetIdx = emptyIdx + 1;
+    if (e.key === 'ArrowRight' && emptyCol > 0)        targetIdx = emptyIdx - 1;
+
+    if (targetIdx !== -1) {
+      e.preventDefault();
+      moveTile(targetIdx);
+    }
+  });
+
+  // 초기화
+  initDefault();
+</script>
+</body>
+</html>
